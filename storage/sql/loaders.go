@@ -2159,36 +2159,24 @@ func (p *Provider) GetUser(workspace, userID string) (*rubix.User, error) {
 }
 
 func (p *Provider) GetWorkspaceUser(workspace, userID string) (*rubix.WorkspaceUser, error) {
-	row := p.queryRow(
-		"SELECT user_id, workspace, name, email, oidc_provider, scim_managed, auto_created, last_sync_time, created_at FROM workspace_users WHERE workspace = ? AND user_id = ?",
-		workspace, userID,
-	)
-	var it rubix.WorkspaceUser
-	name := sql.NullString{}
-	email := sql.NullString{}
-	lastSync := sql.NullString{}
-	createdAt := sql.NullString{}
-	if err := row.Scan(&it.UserID, &it.Workspace, &name, &email, &it.OIDCProvider, &it.SCIMManaged, &it.AutoCreated, &lastSync, &createdAt); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, rubix.ErrNoResultFound
-		}
+	users, err := p.workspaceUsers("workspace = ? AND user_id = ?", workspace, userID)
+	if err != nil {
 		return nil, err
 	}
-	it.Name = name.String
-	it.Email = email.String
-	if lastSync.Valid && lastSync.String != "" {
-		it.LastSyncTime, _ = time.Parse(time.RFC3339Nano, lastSync.String)
+	if len(users) == 0 {
+		return nil, rubix.ErrNoResultFound
 	}
-	if createdAt.Valid && createdAt.String != "" {
-		it.CreatedAt, _ = time.Parse(time.RFC3339Nano, createdAt.String)
-	}
-	return &it, nil
+	return &users[0], nil
 }
 
 func (p *Provider) GetWorkspaceUsersByProvider(workspace, providerUUID string) ([]rubix.WorkspaceUser, error) {
+	return p.workspaceUsers("workspace = ? AND oidc_provider = ?", workspace, providerUUID)
+}
+
+func (p *Provider) workspaceUsers(where string, args ...any) ([]rubix.WorkspaceUser, error) {
 	rows, err := p.query(
-		"SELECT user_id, workspace, name, email, oidc_provider, scim_managed, auto_created, last_sync_time, created_at FROM workspace_users WHERE workspace = ? AND oidc_provider = ?",
-		workspace, providerUUID,
+		"SELECT user_id, workspace, name, email, oidc_provider, scim_managed, auto_created, last_sync_time, created_at FROM workspace_users WHERE "+where,
+		args...,
 	)
 	if err != nil {
 		return nil, err
@@ -2214,7 +2202,7 @@ func (p *Provider) GetWorkspaceUsersByProvider(workspace, providerUUID string) (
 		}
 		items = append(items, it)
 	}
-	return items, nil
+	return items, rows.Err()
 }
 
 func (p *Provider) UpdateWorkspaceUser(workspace, userID string, opts ...rubix.MutateWorkspaceUserOption) error {
@@ -2352,22 +2340,27 @@ func (p *Provider) GetResolvedMembers(workspace string, filter rubix.MemberFilte
 		return nil, err
 	}
 
-	// Partition into native and OIDC user IDs
-	var oidcIDs []string
+	// Build lookup map for OIDC users from workspace_users
+	oidcUserMap := make(map[string]rubix.WorkspaceUser)
+	var oidcIDs []any
 	for _, m := range members {
 		if strings.HasPrefix(m.UserID, "oidc_") {
 			oidcIDs = append(oidcIDs, m.UserID)
 		}
 	}
-
-	// Build lookup map for OIDC users from workspace_users
-	oidcUserMap := make(map[string]rubix.WorkspaceUser)
 	if len(oidcIDs) > 0 {
-		for _, uid := range oidcIDs {
-			wu, wuErr := p.GetWorkspaceUser(workspace, uid)
-			if wuErr == nil && wu != nil {
-				oidcUserMap[uid] = *wu
-			}
+		where, args := "workspace = ?", []any{workspace}
+		// Unfiltered calls read the whole workspace in one query rather than binding every member's ID.
+		if len(filter.UserIDs) > 0 {
+			where += " AND user_id IN (?" + strings.Repeat(", ?", len(oidcIDs)-1) + ")"
+			args = append(args, oidcIDs...)
+		}
+		users, err := p.workspaceUsers(where, args...)
+		if err != nil {
+			return nil, err
+		}
+		for _, wu := range users {
+			oidcUserMap[wu.UserID] = wu
 		}
 	}
 
