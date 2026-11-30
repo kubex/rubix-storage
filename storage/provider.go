@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"crypto/x509"
 	"github.com/kubex/rubix-storage/rubix"
 	"github.com/openbyte-os/sdk-go/app"
 	"time"
@@ -258,6 +259,56 @@ type Provider interface {
 	GetWorkspaceBlueprintResources(workspaceUUID, vendorID, appID, blueprintID string) ([]rubix.WorkspaceBlueprintResource, error)
 	SetWorkspaceBlueprintResource(resource rubix.WorkspaceBlueprintResource) error
 	RemoveWorkspaceBlueprintResource(workspaceUUID, vendorID, appID, blueprintID, resourceType, resourceKey string) error
+
+	// API Service Accounts are a workspace's machine identities for calling
+	// published APIs, with their API keys and client certificates.
+	SaveAPIServiceAccount(account rubix.APIServiceAccount) (string, error)
+	GetAPIServiceAccount(workspace, id string) (rubix.APIServiceAccount, error)
+	GetAPIServiceAccounts(workspace string) ([]rubix.APIServiceAccount, error)
+	GetAPIServiceCredentials(workspace, accountID string) ([]rubix.APIServiceCredential, error)
+	// AddAPIServiceCredential returns a new API key's secret once; it is not stored.
+	AddAPIServiceCredential(workspace, accountID, name, kind, certificate string, sandbox bool) (string, error)
+	RevokeAPIServiceCredential(workspace, accountID, id string) error
+	// AuthenticateAPIServiceAccount takes an API key or a client certificate
+	// and returns rubix.ErrNoResultFound when it does not authenticate.
+	AuthenticateAPIServiceAccount(key string, cert *x509.Certificate) (rubix.AuthenticatedAPIServiceAccount, error)
+
+	// API Definitions name, by digest, the documents of each app's published
+	// API and hold the dates of its versions.
+	// GetAPIDefinition returns rubix.ErrNoResultFound for an app without one.
+	GetAPIDefinition(vendorID, appID string) (*rubix.APIDefinition, error)
+	GetAPIDefinitions() ([]rubix.APIDefinition, error)
+	// SaveAPIDefinition is refused with rubix.ErrAPIDefinitionChanged unless the
+	// stored generation is def.Generation. It leaves retirement dates alone.
+	SaveAPIDefinition(def rubix.APIDefinition) error
+	// SetAPIVersionRetirement sets, or with empty dates clears, a version's
+	// retirement, and moves the definition to its next generation.
+	SetAPIVersionRetirement(vendorID, appID, version, announced, retires string) error
+
+	// API Version Pins are the version each service account receives from an
+	// app when a call names none.
+	// PinAPIVersion pins only an account without a pin and returns the version held.
+	PinAPIVersion(accountID, vendorID, appID, version string) (string, error)
+	SetAPIVersionPin(accountID, vendorID, appID, version string) error
+	GetAPIVersionPins(accountID string) ([]rubix.APIVersionPin, error)
+	GetAppAPIVersionPins(vendorID, appID string) ([]rubix.APIVersionPin, error)
+
+	// API Transformers are the vetting records of the WASM files API definitions name.
+	// SubmitAPITransformer records a file as pending unless the app already submitted it.
+	SubmitAPITransformer(vendorID, appID, sha256 string, size int64) error
+	GetAPITransformers(vendorID, appID string) ([]rubix.APITransformer, error)
+	GetAPITransformersInState(state rubix.APITransformerState) ([]rubix.APITransformer, error)
+	DecideAPITransformer(vendorID, appID, sha256 string, state rubix.APITransformerState, actor string) error
+
+	// API Flags throttle or block a credential or source IP calling an app's
+	// API, for a time.
+	AddAPIFlag(flag rubix.APIFlag) (string, error)
+	// GetActiveAPIFlags lists flags in force at at; empty strings match any.
+	GetActiveAPIFlags(vendorID, appID, workspace string, at time.Time) ([]rubix.APIFlag, error)
+	// GetAPIFlags lists an app's flags in force at any time since since.
+	GetAPIFlags(vendorID, appID string, since time.Time) ([]rubix.APIFlag, error)
+	// LiftAPIFlag returns rubix.ErrNoResultFound for a flag not in force at at.
+	LiftAPIFlag(vendorID, appID, id, actor string, at time.Time) error
 
 	Initialize() error
 	Connect() error

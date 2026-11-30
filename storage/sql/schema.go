@@ -596,5 +596,80 @@ func migrations() []migration {
 	queries = append(queries, migQuery("ALTER TABLE `channels` ADD `icon` varchar(64) NOT NULL DEFAULT '';"))
 	queries = append(queries, migQuery("ALTER TABLE `distributors` ADD `icon` varchar(64) NOT NULL DEFAULT '';"))
 	queries = append(queries, migQuery("ALTER TABLE `bpos` ADD `icon` varchar(64) NOT NULL DEFAULT '';"))
+	queries = append(queries, migQuery("CREATE TABLE IF NOT EXISTS `api_accounts` ("+
+		"`id` varchar(36) NOT NULL PRIMARY KEY,"+
+		"`workspace` varchar(64) NOT NULL,"+
+		"`name` varchar(150) NOT NULL,"+
+		"`revision` int NOT NULL,"+
+		"`policy` text NOT NULL"+
+		");"))
+	queries = append(queries, migQuery("CREATE INDEX api_accounts_workspace ON `api_accounts` (`workspace`);"))
+	queries = append(queries, migQuery("CREATE TABLE IF NOT EXISTS `api_credentials` ("+
+		"`id` varchar(36) NOT NULL PRIMARY KEY,"+
+		"`account_id` varchar(36) NOT NULL,"+
+		"`name` varchar(150) NOT NULL,"+
+		"`kind` varchar(20) NOT NULL,"+
+		"`digest` varchar(64) NOT NULL,"+
+		"`revoked` tinyint(1) NOT NULL DEFAULT 0"+
+		");"))
+	queries = append(queries, migQuery("CREATE UNIQUE INDEX api_credentials_digest ON `api_credentials` (`digest`);"))
+	queries = append(queries, migQuery("CREATE INDEX api_credentials_account_id ON `api_credentials` (`account_id`);"))
+	queries = append(queries, migQuery("CREATE TABLE IF NOT EXISTS `api_definitions` ("+
+		"`vendor_id` varchar(64) NOT NULL,"+
+		"`app_id` varchar(64) NOT NULL,"+
+		"`generation` bigint NOT NULL,"+
+		"`digest` varchar(64) NOT NULL,"+
+		"`updated_at` bigint NOT NULL DEFAULT 0,"+
+		"PRIMARY KEY (`vendor_id`,`app_id`)"+
+		");"))
+	queries = append(queries, migQuery("CREATE TABLE IF NOT EXISTS `api_versions` ("+
+		"`vendor_id` varchar(64) NOT NULL,"+
+		"`app_id` varchar(64) NOT NULL,"+
+		"`version` varchar(16) NOT NULL,"+
+		"`cut` varchar(10) NOT NULL,"+
+		"`digest` varchar(64) NOT NULL,"+
+		"`announced` varchar(10) NOT NULL DEFAULT '',"+
+		"`retires` varchar(10) NOT NULL DEFAULT '',"+
+		"PRIMARY KEY (`vendor_id`,`app_id`,`version`)"+
+		");"))
+	queries = append(queries, migQuery("CREATE TABLE IF NOT EXISTS `api_version_pins` ("+
+		"`account_id` varchar(36) NOT NULL,"+
+		"`vendor_id` varchar(64) NOT NULL,"+
+		"`app_id` varchar(64) NOT NULL,"+
+		"`version` varchar(16) NOT NULL,"+
+		"`pinned_at` bigint NOT NULL,"+
+		"PRIMARY KEY (`account_id`,`vendor_id`,`app_id`)"+
+		");"))
+	queries = append(queries, migQuery("CREATE INDEX api_version_pins_app ON `api_version_pins` (`vendor_id`,`app_id`);"))
+	queries = append(queries, migQuery("CREATE TABLE IF NOT EXISTS `api_transformers` ("+
+		"`vendor_id` varchar(64) NOT NULL,"+
+		"`app_id` varchar(64) NOT NULL,"+
+		"`sha256` varchar(64) NOT NULL,"+
+		"`size` bigint NOT NULL,"+
+		"`state` varchar(16) NOT NULL,"+
+		"`submitted_at` bigint NOT NULL,"+
+		"`decided_by` varchar(255) NOT NULL DEFAULT '',"+
+		"`decided_at` bigint NOT NULL DEFAULT 0,"+
+		"PRIMARY KEY (`vendor_id`,`app_id`,`sha256`)"+
+		");"))
+	queries = append(queries, migQuery("CREATE INDEX api_transformers_state ON `api_transformers` (`state`);"))
+	queries = append(queries, migQuery("CREATE TABLE IF NOT EXISTS `api_flags` ("+
+		"`id` varchar(32) NOT NULL PRIMARY KEY,"+
+		"`vendor_id` varchar(64) NOT NULL,"+
+		"`app_id` varchar(64) NOT NULL,"+
+		"`kind` varchar(16) NOT NULL,"+
+		"`value` varchar(64) NOT NULL,"+
+		"`workspace` varchar(64) NOT NULL DEFAULT '',"+
+		"`account` varchar(36) NOT NULL DEFAULT '',"+
+		"`level` varchar(16) NOT NULL,"+
+		"`reason` varchar(255) NOT NULL DEFAULT '',"+
+		"`created` bigint NOT NULL,"+
+		"`until` bigint NOT NULL,"+
+		"`lifted_by` varchar(255) NOT NULL DEFAULT '',"+
+		"`lifted_at` bigint NOT NULL DEFAULT 0"+
+		");"))
+	queries = append(queries, migQuery("CREATE INDEX api_flags_app ON `api_flags` (`vendor_id`,`app_id`,`until`);"))
+	queries = append(queries, migQuery("CREATE INDEX api_flags_until ON `api_flags` (`until`);"))
+	queries = append(queries, migQuery("ALTER TABLE `api_credentials` ADD `sandbox` tinyint(1) NOT NULL DEFAULT 0;"))
 	return queries
 }
