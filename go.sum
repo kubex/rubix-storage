@@ -22,6 +22,8 @@ github.com/ncruces/go-strftime v1.1.0 h1:vtPmPWMkb539RGV9WpWT9EwJGvrOCKvMNI4obWL
 github.com/ncruces/go-strftime v1.1.0/go.mod h1:yVaq7iwCN09vHRrKBrrflXT0M9tTMG2KmZ9Fj7xeG/g=
 github.com/openbyte-os/sdk-go v0.0.0-20261110094527-3a7ce237ee94 h1:0+dzyjaFZTH+Gt7+oKTxd+IHlFDmvVklPwUGHrWwUx8=
 github.com/openbyte-os/sdk-go v0.0.0-20261110094527-3a7ce237ee94/go.mod h1:DDvxTs5UcQVFvELTRtt6/1WM+yPWuxOQAGCe4mYV0i4=
+github.com/openbyte-os/sdk-go v0.0.0-20261222110104-83261ec3ed44 h1:DJNOm9PuCuBK2JpVw4zJ7yNj7P5sN45vDqOSv01cAgM=
+github.com/openbyte-os/sdk-go v0.0.0-20261222110104-83261ec3ed44/go.mod h1:DDvxTs5UcQVFvELTRtt6/1WM+yPWuxOQAGCe4mYV0i4=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=
